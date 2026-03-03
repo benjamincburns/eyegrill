@@ -9,5 +9,5 @@ class BleUuids {
   static const String serviceDeviceInfo =
       "0000180a-0000-1000-8000-00805f9b34fb";
   static const String charFirmwareVersion =
-      "00002A26-0000-1000-8000-00805f9b34fb";
+      "00002a26-0000-1000-8000-00805f9b34fb";
 }

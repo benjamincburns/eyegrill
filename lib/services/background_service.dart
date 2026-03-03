@@ -228,7 +228,7 @@ void onStart(ServiceInstance service) async {
           id: 888,
           title: alarmManager.isAlarming
               ? '⚠️ EyeGrill ALARM!'
-              : 'EyeGrill Monitoring',
+              : 'EyeGrill Monitoring 🔋 ${state.batteryLevel}%',
           body: bodyText,
           notificationDetails: NotificationDetails(
             android: AndroidNotificationDetails(

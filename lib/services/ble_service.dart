@@ -115,10 +115,6 @@ class BleService implements IDeviceConnection {
             _pairingWriteChar = char;
           } else if (charUuid == BleUuids.charTemperatureData) {
             _temperatureDataChar = char;
-            await _temperatureDataChar!.setNotifyValue(true);
-            _temperatureDataChar!.lastValueStream.listen(
-              _handleTemperatureData,
-            );
           } else if (charUuid == BleUuids.charCommandWrite) {
             _commandWriteChar = char;
           }
@@ -151,17 +147,26 @@ class BleService implements IDeviceConnection {
       BleCommands.toUnsigned(BleCommands.cmdAutoPair),
       withoutResponse: false,
     );
-
-    // Send Read battery and enable temp
-    await readBattery();
-    await enableRealtimeTemperatures();
   }
 
   void _handleAuthResponse(List<int> value) {
     if (value.isEmpty) return;
     // value[0] == 33 (0x21) usually signifies connection paired/verified
     // value[0] == 32 (0x20) is pairing key payload (ignoring for simplified impl)
-    if (value[0] == 36 && value.length >= 4) {
+    if (value[0] == 33) {
+      if (value.length > 1 && value[1] == 0) {
+        // Pairing successful — now enable temp and send init commands
+        _onPairingSuccess();
+      } else {
+        // Pairing failed
+        _updateState(
+          _currentState.copyWith(
+            connectionState: DeviceConnectionState.disconnected,
+          ),
+        );
+        disconnect();
+      }
+    } else if (value[0] == 36 && value.length >= 5) {
       // Battery payload 0x24 (36)
       // Parse battery
       final ByteData data = ByteData.sublistView(Uint8List.fromList(value));
@@ -174,6 +179,18 @@ class BleService implements IDeviceConnection {
       }
       _updateState(_currentState.copyWith(batteryLevel: batteryPct));
     }
+  }
+
+  Future<void> _onPairingSuccess() async {
+    // Now enable temperature notifications (fff4)
+    if (_temperatureDataChar != null) {
+      await _temperatureDataChar!.setNotifyValue(true);
+      _temperatureDataChar!.lastValueStream.listen(_handleTemperatureData);
+    }
+
+    // Send Read battery and enable temp
+    await readBattery();
+    await enableRealtimeTemperatures();
   }
 
   void _handleTemperatureData(List<int> value) {
